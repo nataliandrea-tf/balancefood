@@ -149,10 +149,49 @@ module Api
         assert_empty response.parsed_body["ventas"]
       end
 
+      test "ventas usa un número fijo de consultas sin importar cuántas ventas haya" do
+        get "/api/v1/restaurants/ventas", headers: auth_header(users(:comerciante))
+
+        con_una_venta = contar_consultas do
+          get "/api/v1/restaurants/ventas", headers: auth_header(users(:comerciante))
+        end
+
+        agregar_ventas(5)
+
+        con_seis_ventas = contar_consultas do
+          get "/api/v1/restaurants/ventas", headers: auth_header(users(:comerciante))
+        end
+
+        assert_equal con_una_venta, con_seis_ventas,
+                     "Las consultas crecen con el número de ventas (N+1)"
+      end
+
       private
 
       def auth_header(user)
         { "Authorization" => "Bearer #{AuthToken.encode(user)}" }
+      end
+
+      # Cuenta las consultas que hace el código, incluidas las que responde la
+      # caché de consultas (sin esquema ni transacciones).
+      def contar_consultas(&bloque)
+        consultas = 0
+        contador = lambda do |*, payload|
+          next if payload[:name] == "SCHEMA"
+          next if payload[:sql].match?(/\A\s*(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)/i)
+
+          consultas += 1
+        end
+        ActiveSupport::Notifications.subscribed(contador, "sql.active_record", &bloque)
+        consultas
+      end
+
+      def agregar_ventas(cantidad)
+        filas = Array.new(cantidad) do
+          { user_id: users(:natalia).id, menu_item_id: menu_items(:completo).id,
+            amount: 2200, spent_on: Date.current }
+        end
+        Expense.insert_all(filas)
       end
     end
   end
