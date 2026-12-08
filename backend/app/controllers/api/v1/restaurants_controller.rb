@@ -58,6 +58,8 @@ module Api
       end
 
       def create
+        authorize Restaurant
+
         restaurant = current_user.restaurants.build(restaurant_params)
 
         if restaurant.save

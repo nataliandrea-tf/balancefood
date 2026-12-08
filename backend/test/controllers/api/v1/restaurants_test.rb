@@ -39,21 +39,39 @@ module Api
         assert_response :unauthorized
       end
 
-      test "create guarda el local del usuario autenticado" do
+      test "create guarda el local del locatario autenticado" do
         assert_difference "Restaurant.count", 1 do
+          post "/api/v1/restaurants",
+               params: { restaurant: { name: "Nuevo", address: "Calle 1", campus: "Central" } },
+               headers: auth_header(users(:comerciante)), as: :json
+        end
+
+        assert_response :created
+        assert_equal users(:comerciante).id, Restaurant.last.user_id
+      end
+
+      test "un estudiante no puede crear locales" do
+        assert_no_difference "Restaurant.count" do
           post "/api/v1/restaurants",
                params: { restaurant: { name: "Nuevo", address: "Calle 1", campus: "Central" } },
                headers: auth_header(users(:natalia)), as: :json
         end
 
+        assert_response :forbidden
+      end
+
+      test "un admin puede crear locales" do
+        post "/api/v1/restaurants",
+             params: { restaurant: { name: "Local admin", address: "Calle 2", campus: "Central" } },
+             headers: auth_header(users(:admin)), as: :json
+
         assert_response :created
-        assert_equal users(:natalia).id, Restaurant.last.user_id
       end
 
       test "create rechaza datos invalidos" do
         post "/api/v1/restaurants",
              params: { restaurant: { name: "" } },
-             headers: auth_header(users(:natalia)), as: :json
+             headers: auth_header(users(:comerciante)), as: :json
 
         assert_response :unprocessable_entity
         assert response.parsed_body["errors"].present?
