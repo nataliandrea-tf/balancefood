@@ -21,8 +21,11 @@ module Api
       # los platos de sus locales. Se cruza Expense -> MenuItem -> Restaurant
       # y se filtra por los locales del usuario autenticado.
       def ventas
+        # includes precarga los platos y locales de todas las ventas en la misma
+        # consulta, en vez de buscarlos uno por uno por cada venta (N+1).
         consumos = Expense.joins(menu_item: :restaurant)
                           .where(restaurants: { user_id: current_user.id })
+                          .includes(menu_item: :restaurant)
                           .order(spent_on: :desc, created_at: :desc)
 
         render json: {
