@@ -4,6 +4,9 @@ module Api
       before_action :authenticate!, except: [ :index, :show ]
       before_action :set_restaurant, only: [ :update, :destroy ]
 
+      VENTAS_POR_PAGINA = 20
+      MAX_VENTAS_POR_PAGINA = 100
+
       def index
         restaurants = Restaurant.all
         restaurants = restaurants.where(campus: params[:campus]) if params[:campus].present?
@@ -19,18 +22,33 @@ module Api
 
       # Ventas del locatario: los consumos que los estudiantes registraron en
       # los platos de sus locales. Se cruza Expense -> MenuItem -> Restaurant
-      # y se filtra por los locales del usuario autenticado.
+      # y se filtra por los locales del usuario autenticado. Se pagina con
+      # page y per_page (20 por defecto, 100 como máximo).
       def ventas
-        # includes precarga los platos y locales de todas las ventas en la misma
-        # consulta, en vez de buscarlos uno por uno por cada venta (N+1).
         consumos = Expense.joins(menu_item: :restaurant)
                           .where(restaurants: { user_id: current_user.id })
-                          .includes(menu_item: :restaurant)
-                          .order(spent_on: :desc, created_at: :desc)
+
+        pagina = [ params[:page].to_i, 1 ].max
+        por_pagina = VENTAS_POR_PAGINA
+        por_pagina = params[:per_page].to_i.clamp(1, MAX_VENTAS_POR_PAGINA) if params[:per_page].present?
+        total_ventas = consumos.count
+
+        # includes precarga los platos y locales de todas las ventas en la misma
+        # consulta, en vez de buscarlos uno por uno por cada venta (N+1).
+        pagina_actual = consumos.includes(menu_item: :restaurant)
+                                .order(spent_on: :desc, created_at: :desc, id: :desc)
+                                .offset((pagina - 1) * por_pagina)
+                                .limit(por_pagina)
 
         render json: {
-          ventas: consumos.map { |c| venta_json(c) },
-          total: consumos.sum(:amount)
+          ventas: pagina_actual.map { |c| venta_json(c) },
+          total: consumos.sum(:amount),
+          paginacion: {
+            pagina: pagina,
+            por_pagina: por_pagina,
+            total_ventas: total_ventas,
+            total_paginas: (total_ventas.to_f / por_pagina).ceil
+          }
         }
       end
 
