@@ -1,0 +1,155 @@
+name: CI
+
+# Se ejecuta en cada push (cualquier rama) y en cada Pull Request.
+on:
+  push:
+  pull_request:
+
+# Si llega un push nuevo a la misma rama, se cancela la ejecución anterior.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (Rails)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+    env:
+      RAILS_ENV: test
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Paquetes del sistema
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libpq-dev libvips
+
+      # 1. Instalación de dependencias (Ruby según .ruby-version y gemas con caché)
+      - name: Instalar Ruby y gemas
+        uses: ruby/setup-ruby@v1
+        with:
+          working-directory: backend
+          bundler-cache: true
+
+      # 2. Linter
+      - name: RuboCop
+        run: bin/rubocop -f github
+
+      # 3. Validaciones de seguridad
+      - name: Brakeman (análisis estático)
+        run: bin/brakeman --no-pager
+
+      - name: bundler-audit (gemas vulnerables)
+        run: bin/bundler-audit
+
+      # 4. Build: la app carga completa en modo eager y pasan los tests
+      - name: Verificar carga de la aplicación
+        run: bin/rails zeitwerk:check
+
+      - name: Tests
+        run: bin/rails db:test:prepare test
+
+  backend-image:
+    name: Backend (imagen Docker)
+    runs-on: ubuntu-latest
+    needs: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      # Build de la misma imagen que se despliega en producción
+      - name: Build de la imagen
+        run: docker build -t balancefood-backend:ci backend
+
+  frontend:
+    name: Frontend web (React)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Instalar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # 1. Dependencias
+      - name: npm ci
+        run: npm ci --no-fund
+
+      # 2. Linter
+      - name: ESLint
+        run: npm run lint
+
+      # 3. Seguridad
+      - name: npm audit
+        run: npm audit --omit=dev --audit-level=high
+
+      # 4. Build
+      - name: Build (Vite)
+        run: npm run build
+        env:
+          VITE_API_URL: https://apibalancefood.frubilarz.cl/api/v1
+
+  mobile:
+    name: App móvil (React Native)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Instalar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      # 1. Dependencias
+      - name: npm ci
+        run: npm ci --no-fund
+
+      # 2. Linter
+      - name: ESLint
+        run: npm run lint
+
+      # 3. Seguridad
+      - name: npm audit
+        run: npm audit --omit=dev --audit-level=high
+
+      # 4. Build: compilación de TypeScript y tests
+      - name: Chequeo de tipos (tsc)
+        run: npx tsc --noEmit
+
+      - name: Tests (Jest)
+        run: npm test -- --ci
