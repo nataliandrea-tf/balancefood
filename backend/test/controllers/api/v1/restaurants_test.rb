@@ -166,6 +166,30 @@ module Api
                      "Las consultas crecen con el número de ventas (N+1)"
       end
 
+      test "ventas se pagina con page y per_page" do
+        agregar_ventas(5)
+
+        get "/api/v1/restaurants/ventas", params: { page: 2, per_page: 4 },
+                                          headers: auth_header(users(:comerciante))
+
+        assert_response :success
+        assert_equal 2, response.parsed_body["ventas"].size
+        assert_equal 3500 + (5 * 2200), response.parsed_body["total"]
+        assert_equal({ "pagina" => 2, "por_pagina" => 4, "total_ventas" => 6, "total_paginas" => 2 },
+                     response.parsed_body["paginacion"])
+      end
+
+      test "ventas muestra 20 por página por defecto y como máximo 100" do
+        agregar_ventas(25)
+
+        get "/api/v1/restaurants/ventas", headers: auth_header(users(:comerciante))
+        assert_equal 20, response.parsed_body["ventas"].size
+
+        get "/api/v1/restaurants/ventas", params: { per_page: 500 },
+                                          headers: auth_header(users(:comerciante))
+        assert_equal 100, response.parsed_body["paginacion"]["por_pagina"]
+      end
+
       private
 
       def auth_header(user)
