@@ -11,6 +11,7 @@ Rails.application.routes.draw do
       post "auth/login", to: "sessions#create" ## iniciar seción
       delete "auth/logout", to: "sessions#destroy" ## cerrar sesión
       get "auth/me", to: "sessions#me"     ## muestra nombre y saldo
+      get "dashboard", to: "dashboard#show" ## métricas del gasto del mes
       ## Locales: Ver, editar, crear y borrar lócales
       resources :restaurants do
         get :mine, on: :collection
