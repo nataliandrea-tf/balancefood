@@ -11,6 +11,8 @@ import Dashboard from "./pages/Dashboard";
 function Navegacion() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  // Solo el locatario y el admin gestionan locales; la API lo exige con Pundit (403).
+  const gestionaLocales = user?.role === "locatario" || user?.role === "admin";
 
   function salir() {
     logout();
@@ -22,13 +24,14 @@ function Navegacion() {
       <div className="contenedor">
         <Link to="/" className="marca">BalanceFood</Link>
         <Link to="/">Locales</Link>
-        {user && <Link to="/mis-locales">Mis locales</Link>}
+        {gestionaLocales && <Link to="/mis-locales">Mis locales</Link>}
         {user && <Link to="/gastos">Mis gastos</Link>}
         {user && <Link to="/dashboard">Dashboard</Link>}
 
         <div className="derecha">
           {user ? (
             <>
+              <span className="suave">{user.role}</span>
               <span className="saldo">${user.current_balance ?? 0}</span>
               <button className="secundario" onClick={salir}>Salir</button>
             </>
