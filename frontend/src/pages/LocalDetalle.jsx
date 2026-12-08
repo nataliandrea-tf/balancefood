@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import { useAuth } from "../context/useAuth";
 import { hoyLocal } from "../utils/fechas";
+import MapaLocal from "../components/MapaLocal";
 
 export default function LocalDetalle() {
   const { id } = useParams();
@@ -77,6 +78,7 @@ export default function LocalDetalle() {
         {local.category} · {local.campus} · {local.address}
       </p>
       {local.description && <p>{local.description}</p>}
+      {local.address && <MapaLocal direccion={local.address} />}
 
       {error && <p className="error">{error}</p>}
       {mensaje && <p className="exito">{mensaje}</p>}
