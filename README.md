@@ -10,7 +10,7 @@ Plataforma web para la optimización del gasto alimentario estudiantil
 ![React](https://img.shields.io/badge/React-19-61DAFB?style=flat&logo=react&logoColor=black)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat&logo=postgresql&logoColor=white)
 ![Tests](https://img.shields.io/badge/Tests-63_passing-1D9E75?style=flat)
-![Estado](https://img.shields.io/badge/Estado-Evaluación_1-1D9E75?style=flat)
+![Estado](https://img.shields.io/badge/Estado-Tarea_3-1D9E75?style=flat)
 
 **Universidad Tecnológica Metropolitana** · Facultad de Ingeniería · Escuela de Informática
 Computación Web y Móvil · Campus Macul · Santiago de Chile, 2026
@@ -34,8 +34,10 @@ BalanceFood es una capa de inteligencia complementaria sobre ese ecosistema:
 | 🏪 | **Catálogo con precios reales** de los menús de cada local | ✅ Evaluación 1 |
 | 💸 | **Registro de consumos** con descuento automático del saldo | ✅ Evaluación 1 |
 | 📉 | **Proyección presupuestaria**: cuánto puedes gastar por día hasta fin de mes | ✅ Evaluación 1 |
-| 🎯 | **Motor recomendador** que cruza saldo remanente con menús costeables | 🔜 Evaluación 3 |
-| 📍 | **Mapa de locales cercanos** con geolocalización | 🔜 Evaluación 2 |
+| 📊 | **Dashboard de métricas**: gasto por día, categoría y local, con proyección y alerta de fin de mes | ✅ Tarea 3 |
+| 🔐 | **Roles y permisos** (estudiante, locatario, admin) con Pundit | ✅ Tarea 2 |
+| 🎯 | **Motor recomendador** que cruza saldo remanente con menús costeables | 🔜 Futuro |
+| 📍 | **Mapa de locales cercanos** con geolocalización | 🔜 Futuro |
 
 ## 👥 Equipo
 
@@ -159,6 +161,12 @@ Todos los endpoints cuelgan de `/api/v1`. La versión en la ruta permite evoluci
 | `PATCH` | `/expenses/:id` | ✅ | Actualizar |
 | `DELETE` | `/expenses/:id` | ✅ | Eliminar (devuelve el monto al saldo) |
 | `GET` | `/expenses/:id/historial` | ✅ | Historial de auditoría del gasto (solo propio) |
+
+### Dashboard
+
+| Método | Ruta | Auth | Descripción |
+|---|---|:---:|---|
+| `GET` | `/dashboard` | ✅ | Métricas del mes del usuario: resumen, gasto por día y por categoría, top 3 locales y proyección a fin de mes. Filtro: `month=AAAA-MM` |
 
 ### Administración
 
@@ -336,6 +344,8 @@ npm run lint
 
 ## ⚙️ Variables de entorno
 
+Cada aplicación incluye su archivo de ejemplo: [`backend/.env.example`](backend/.env.example), [`frontend/.env.example`](frontend/.env.example) y [`mobile/.env.example`](mobile/.env.example). Los `.env` reales están en `.gitignore`.
+
 ### Backend
 
 | Variable | Requerida | Por defecto | Descripción |
@@ -424,7 +434,39 @@ Casos concretos donde el diagnóstico requirió comprensión propia del código:
 - Rails 8 serializa los mensajes firmados en JSON, por lo que las claves del payload regresan como cadenas y no como símbolos. Esto hacía que `token_payload[:user_id]` devolviera `nil` y todo recurso protegido respondiera `401` pese a recibir un token válido. Se resolvió normalizando el payload con `with_indifferent_access` en el propio servicio, en lugar de parchear el controlador.
 - Las llaves foráneas de PostgreSQL impedían eliminar un plato referenciado por un gasto. La solución no fue relajar la restricción sino definir la semántica correcta: el gasto histórico se conserva y se desvincula.
 
-## ⚙️ CI/CD (Jenkins)
+## 📈 Tarea 3 — Evolución, calidad y DevOps
+
+| Ámbito | Qué se hizo | Documentación |
+|---|---|---|
+| Funcionalidad avanzada 1 | **Dashboard de métricas** en API y web (`GET /api/v1/dashboard`, página `/dashboard`) | Sección [Dashboard](#dashboard) |
+| Funcionalidad avanzada 2 | **Roles y permisos** con Pundit en la API y la app móvil (401/403 y pantallas por rol) | [Roles y autorización](#-roles-y-autorización) |
+| Mejora arquitectónica | Lógica de negocio extraída a service objects (`ResumenMensual`, `MetricasGasto`) | [`docs/arquitectura.md`](docs/arquitectura.md) |
+| Performance | N+1 y paginación en `GET /restaurants/ventas`: **4.640 ms → 151 ms** (Postman, 30 iteraciones) | [`docs/performance.md`](docs/performance.md) · [colección](docs/postman/) |
+| CI | GitHub Actions en cada push y PR: dependencias, RuboCop/ESLint, Brakeman/bundler-audit/npm audit, build y tests | [CI en GitHub Actions](#-ci-en-github-actions) |
+| Seguridad | Checklist con evidencia | [`docs/seguridad.md`](docs/seguridad.md) |
+
+### Decisiones técnicas relevantes
+
+- **Service objects en vez de lógica en controladores**: el resumen presupuestario se calcula en un solo lugar y lo usan `GET /expenses` y el dashboard.
+- **`includes` + paginación** en las ventas del locatario: número de consultas constante y respuestas acotadas (20 por defecto, 100 como máximo).
+- **`npm audit --omit=dev --audit-level=high`**: el CI falla solo con vulnerabilidades altas o críticas en dependencias que llegan a producción.
+- **CI en GitHub Actions y despliegue en Jenkins**: GitHub Actions valida cada cambio; el Jenkins del curso construye y despliega al integrar a `production`.
+- **Uso de IA**: se usó Claude como apoyo para diagnóstico, refactorización, tests y documentación. Cada cambio se ejecutó, probó y revisó antes de integrarlo.
+
+## 🧪 CI en GitHub Actions
+
+Workflow [`.github/workflows/ci.yml`](.github/workflows/ci.yml), ejecutado en cada push y Pull Request:
+
+| Job | Etapas |
+|---|---|
+| Backend (Rails) | Instalación de gemas → RuboCop → Brakeman → bundler-audit → verificación de carga → tests con PostgreSQL |
+| Backend (imagen Docker) | Build de la imagen que se despliega |
+| Frontend web (React) | `npm ci` → ESLint → `npm audit` → build con Vite |
+| App móvil (React Native) | `npm ci` → ESLint → `npm audit` → chequeo de tipos (`tsc`) → tests con Jest |
+
+La rama `main` exige el CI en verde y un Pull Request antes del merge.
+
+## ⚙️ Despliegue continuo (Jenkins)
 
 Job: <https://jenkins.frubilarz.cl/job/balancefood-backend/> (Multibranch Pipeline sobre este repo; cada rama y PR obtiene su propio pipeline a partir del `Jenkinsfile` de la raíz). Cubre `backend/` y `frontend/`; `mobile/` queda pendiente.
 
@@ -552,8 +594,8 @@ El Nginx que vive dentro del contenedor del frontend (`frontend/nginx.conf`) sol
 |---|---|:---:|
 | **Tarea 0** | Propuesta y planificación | ✅ Aprobada |
 | **Evaluación 1** | Web: API, base de datos, autenticación, 3 CRUD y deploy | ✅ Aprobada  |
-| **Evaluación 2** | Móvil (React Native), roles y autorización, historial de gastos | 🟡 En desarrollo |
-| **Evaluación 3** | Calidad, testing, performance y DevOps | ⚪ Pendiente |
+| **Evaluación 2** | Móvil (React Native), roles y autorización, historial de gastos | ✅ Entregada |
+| **Evaluación 3** | Dashboard, mejora arquitectónica, performance, CI y seguridad | ✅ Entregada |
 
 ---
 

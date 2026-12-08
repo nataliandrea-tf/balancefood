@@ -1,0 +1,61 @@
+{
+  "info": {
+    "name": "BalanceFood - Performance ventas del locatario",
+    "description": "Medición de GET /api/v1/restaurants/ventas (SCRUM-297). Ejecutar con el Collection Runner, 30 iteraciones, antes y después de la optimización. Requiere los datos de volumen: bin/rails db:seed y bin/rails rendimiento:datos.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000/api/v1" },
+    { "key": "token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Login locatario",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Login 200', () => pm.response.to.have.status(200));",
+              "pm.collectionVariables.set('token', pm.response.json().token);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"locatario@balancefood.cl\",\n  \"password\": \"balancefood2026\"\n}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      }
+    },
+    {
+      "name": "Ventas del locatario",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Ventas 200', () => pm.response.to.have.status(200));",
+              "pm.test('Incluye ventas y total', () => {",
+              "  const body = pm.response.json();",
+              "  pm.expect(body).to.have.property('ventas');",
+              "  pm.expect(body).to.have.property('total');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/restaurants/ventas"
+      }
+    }
+  ]
+}

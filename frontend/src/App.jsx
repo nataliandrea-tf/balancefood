@@ -6,6 +6,7 @@ import Locales from "./pages/Locales";
 import LocalDetalle from "./pages/LocalDetalle";
 import MisLocales from "./pages/MisLocales";
 import Gastos from "./pages/Gastos";
+import Dashboard from "./pages/Dashboard";
 
 function Navegacion() {
   const { user, logout } = useAuth();
@@ -23,6 +24,7 @@ function Navegacion() {
         <Link to="/">Locales</Link>
         {user && <Link to="/mis-locales">Mis locales</Link>}
         {user && <Link to="/gastos">Mis gastos</Link>}
+        {user && <Link to="/dashboard">Dashboard</Link>}
 
         <div className="derecha">
           {user ? (
@@ -65,6 +67,7 @@ export default function App() {
           <Route path="/registro" element={<Registro />} />
           <Route path="/mis-locales" element={<RutaPrivada><MisLocales /></RutaPrivada>} />
           <Route path="/gastos" element={<RutaPrivada><Gastos /></RutaPrivada>} />
+          <Route path="/dashboard" element={<RutaPrivada><Dashboard /></RutaPrivada>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </div>

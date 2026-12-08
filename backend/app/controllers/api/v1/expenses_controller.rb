@@ -19,7 +19,7 @@ module Api
 
         render json: {
           expenses: gastos.order(spent_on: :desc).map { |g| expense_json(g) },
-          summary: resumen(mes || Date.current)
+          summary: ResumenMensual.new(current_user, mes || Date.current).call
         }
       end
 
@@ -88,22 +88,6 @@ module Api
           user: audit.user&.name,
           created_at: audit.created_at
         }
-      end
-
-      def resumen(fecha)
-        total = current_user.expenses.for_month(fecha).sum(:amount)
-        saldo = current_user.saldo_actual(fecha)
-
-        {
-          total_gastado: total,
-          saldo_actual: saldo,
-          dias_restantes_mes: dias_restantes,
-          presupuesto_diario: saldo && dias_restantes.positive? ? saldo / dias_restantes : nil
-        }
-      end
-
-      def dias_restantes
-        (Date.current.end_of_month - Date.current).to_i + 1
       end
     end
   end
