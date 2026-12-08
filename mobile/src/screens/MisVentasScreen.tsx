@@ -12,6 +12,7 @@ export default function MisVentasScreen() {
   const {token} = useAuth();
   const [ventas, setVentas] = useState<Venta[]>([]);
   const [total, setTotal] = useState(0);
+  const [cantidad, setCantidad] = useState(0);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,6 +26,7 @@ export default function MisVentasScreen() {
       const data = await getVentas(token);
       setVentas(data.ventas);
       setTotal(data.total);
+      setCantidad(data.paginacion?.total_ventas ?? data.ventas.length);
     } catch (e) {
       setError((e as ApiError).message);
     } finally {
@@ -64,7 +66,9 @@ export default function MisVentasScreen() {
         <View style={styles.resumen}>
           <Text style={styles.etiqueta}>Total vendido</Text>
           <Text style={styles.total}>{formatoCLP(total)}</Text>
-          <Text style={styles.sub}>{ventas.length} consumo(s) registrado(s)</Text>
+          <Text style={styles.sub}>
+            {cantidad} consumo(s) registrado(s) · se muestran los {ventas.length} más recientes
+          </Text>
         </View>
       }
       ListEmptyComponent={<Text style={styles.vacio}>Aún no hay ventas en tu local.</Text>}

@@ -38,6 +38,9 @@ export default function HomeScreen() {
           <TouchableOpacity style={styles.boton} onPress={() => navigation.navigate('MisGastos')}>
             <Text style={styles.botonTexto}>Mis gastos</Text>
           </TouchableOpacity>
+          <TouchableOpacity style={styles.boton} onPress={() => navigation.navigate('Dashboard')}>
+            <Text style={styles.botonTexto}>Mi dashboard</Text>
+          </TouchableOpacity>
         </>
       )}
 

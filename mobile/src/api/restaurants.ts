@@ -45,9 +45,14 @@ export type Venta = {
   local: string | null;
 };
 
-export type VentasResponse = {ventas: Venta[]; total: number};
+export type VentasResponse = {
+  ventas: Venta[];
+  total: number;
+  paginacion?: {pagina: number; por_pagina: number; total_ventas: number; total_paginas: number};
+};
 
-// GET /restaurants/ventas -> consumos registrados en los locales del locatario.
+// GET /restaurants/ventas -> consumos registrados en los locales del locatario
+// (paginado: devuelve las 20 ventas más recientes y el total de todas).
 export function getVentas(token: string) {
   return apiFetch<VentasResponse>('/restaurants/ventas', {token});
 }
