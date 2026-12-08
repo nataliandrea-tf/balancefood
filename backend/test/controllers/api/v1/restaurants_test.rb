@@ -149,10 +149,73 @@ module Api
         assert_empty response.parsed_body["ventas"]
       end
 
+      test "ventas usa un número fijo de consultas sin importar cuántas ventas haya" do
+        get "/api/v1/restaurants/ventas", headers: auth_header(users(:comerciante))
+
+        con_una_venta = contar_consultas do
+          get "/api/v1/restaurants/ventas", headers: auth_header(users(:comerciante))
+        end
+
+        agregar_ventas(5)
+
+        con_seis_ventas = contar_consultas do
+          get "/api/v1/restaurants/ventas", headers: auth_header(users(:comerciante))
+        end
+
+        assert_equal con_una_venta, con_seis_ventas,
+                     "Las consultas crecen con el número de ventas (N+1)"
+      end
+
+      test "ventas se pagina con page y per_page" do
+        agregar_ventas(5)
+
+        get "/api/v1/restaurants/ventas", params: { page: 2, per_page: 4 },
+                                          headers: auth_header(users(:comerciante))
+
+        assert_response :success
+        assert_equal 2, response.parsed_body["ventas"].size
+        assert_equal 3500 + (5 * 2200), response.parsed_body["total"]
+        assert_equal({ "pagina" => 2, "por_pagina" => 4, "total_ventas" => 6, "total_paginas" => 2 },
+                     response.parsed_body["paginacion"])
+      end
+
+      test "ventas muestra 20 por página por defecto y como máximo 100" do
+        agregar_ventas(25)
+
+        get "/api/v1/restaurants/ventas", headers: auth_header(users(:comerciante))
+        assert_equal 20, response.parsed_body["ventas"].size
+
+        get "/api/v1/restaurants/ventas", params: { per_page: 500 },
+                                          headers: auth_header(users(:comerciante))
+        assert_equal 100, response.parsed_body["paginacion"]["por_pagina"]
+      end
+
       private
 
       def auth_header(user)
         { "Authorization" => "Bearer #{AuthToken.encode(user)}" }
+      end
+
+      # Cuenta las consultas que hace el código, incluidas las que responde la
+      # caché de consultas (sin esquema ni transacciones).
+      def contar_consultas(&bloque)
+        consultas = 0
+        contador = lambda do |*, payload|
+          next if payload[:name] == "SCHEMA"
+          next if payload[:sql].match?(/\A\s*(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)/i)
+
+          consultas += 1
+        end
+        ActiveSupport::Notifications.subscribed(contador, "sql.active_record", &bloque)
+        consultas
+      end
+
+      def agregar_ventas(cantidad)
+        filas = Array.new(cantidad) do
+          { user_id: users(:natalia).id, menu_item_id: menu_items(:completo).id,
+            amount: 2200, spent_on: Date.current }
+        end
+        Expense.insert_all(filas)
       end
     end
   end
