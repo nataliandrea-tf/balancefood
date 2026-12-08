@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
+  Linking,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -90,6 +91,19 @@ export default function LocalDetalleScreen() {
             {local.category} · {local.campus}
           </Text>
           <Text style={styles.direccion}>{local.address}</Text>
+          {local.address ? (
+            <TouchableOpacity
+              style={styles.botonMapa}
+              onPress={() =>
+                Linking.openURL(
+                  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                    `${local.address}, Chile`,
+                  )}`,
+                )
+              }>
+              <Text style={styles.botonMapaTexto}>Ver en Google Maps</Text>
+            </TouchableOpacity>
+          ) : null}
           {local.description ? <Text style={styles.descripcion}>{local.description}</Text> : null}
           <Text style={styles.subtitulo}>Carta</Text>
         </View>
@@ -128,6 +142,16 @@ const styles = StyleSheet.create({
   cabecera: {marginBottom: 12},
   meta: {fontSize: 14, color: '#1d9e75', fontWeight: '600'},
   direccion: {fontSize: 13, color: '#6b7280', marginTop: 4},
+  botonMapa: {
+    alignSelf: 'flex-start',
+    marginTop: 8,
+    borderWidth: 1,
+    borderColor: '#1d9e75',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  botonMapaTexto: {color: '#1d9e75', fontWeight: '600'},
   descripcion: {fontSize: 14, color: '#374151', marginTop: 8},
   subtitulo: {fontSize: 18, fontWeight: '700', color: '#111827', marginTop: 20},
   plato: {
