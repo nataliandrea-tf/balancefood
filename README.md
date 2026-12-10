@@ -2,7 +2,7 @@
 
 # 🍽️ BalanceFood
 
-### Optimiza tu Saldo JUNAEB
+### Optimiza tu Saldo BAES
 
 Plataforma web para la optimización del gasto alimentario estudiantil
 
